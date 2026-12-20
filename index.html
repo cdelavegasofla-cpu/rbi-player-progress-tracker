@@ -143,6 +143,11 @@ textarea{min-height:120px}
 .drill{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.drill:first-of-type{border-top:0}.drill input{width:22px;height:22px;min-height:22px}.drill.done .dt{text-decoration:line-through;color:var(--mute)}
 .teamtools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
 body.viewer [data-act],body.viewer .acts,body.viewer #coach button,body.viewer .teams,body.viewer .back{display:none!important}
+
+.btiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.btile{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:2px}
+.bval{font:700 24px/1.1 Oswald,Impact,sans-serif}.bval small{font:500 12px Inter,sans-serif;color:var(--mute)}
+.btab{width:100%;border-collapse:collapse;font-size:14px}.btab th{text-align:left;font-weight:600;color:var(--mute);font-size:12px;padding:6px 6px 6px 0}.btab td{padding:6px 6px 6px 0;border-top:1px solid var(--line);white-space:nowrap}
 .warn{color:var(--bad);font-size:14px;min-height:20px;margin-top:8px}
 .sw{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.swb{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px;border-radius:14px;background:var(--bg);border:2px solid var(--line);font-weight:600;text-align:left}.swb[aria-pressed=true]{border-color:var(--red)}.swb span{flex:none;width:44px;height:40px;border-radius:10px;border:1px solid;display:grid;place-items:center;font:700 16px Oswald,sans-serif;position:relative}.swb i{position:absolute;right:4px;bottom:4px;width:10px;height:10px;border-radius:50%}
 .row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}input[type=color]{padding:4px;height:48px}
@@ -387,6 +392,7 @@ function renderPlayer(){
     ${st.goal!=null?`<div class="goalrow"><span>Goal ${fx(m,st.goal)} ${esc(m.unit)}</span><span>${st.pct!=null?Math.round(st.pct)+'%':''}</span></div><div class="track"><div style="width:${st.pct||0}%"></div></div>`:''}
     <svg class="ch" data-chart="${esc(m.id)}" role="img" aria-label="${esc(m.name)} progress chart"></svg>
   </section>`}).join('')}
+  ${blastHtml(p)}
   <section class="hist" style="margin-bottom:12px"><div class="mh"><h3>Drills &amp; homework</h3><button class="btn sm p" data-act="addDrill">+ Drill</button></div>${(p.drills||[]).length?[...p.drills].sort((a,b)=>(a.done?1:0)-(b.done?1:0)||(b.at||0)-(a.at||0)).map(d=>{const m=metricsOf(p).find(x=>x.id===d.for);return`<div class="drill ${d.done?'done':''}"><input type="checkbox" data-act="toggleDrill" data-d="${esc(d.id)}" ${d.done?'checked':''} aria-label="Done"><div><div class="dt">${esc(d.text)}</div>${m||d.by?`<div class="muted small">${esc([m?'For '+m.name:'',d.by].filter(Boolean).join(' · '))}</div>`:''}</div><button class="btn sm g" data-act="editDrill" data-d="${esc(d.id)}">Edit</button></div>`}).join(''):'<p class="muted">No drills yet. Add homework tied to his goals, like first-step work for a faster 10-yard split.</p>'}</section>
   <section class="hist" style="margin-bottom:12px"><div class="mh"><h3>Coach notes</h3><button class="btn sm p" data-act="addNote">+ Note</button></div>${(p.notes||[]).length?[...p.notes].sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.at||0)-(a.at||0)).map(n=>`<div class="tr"><div><b>${esc(fmtDate(n.date))}</b>${n.by?` <span class="muted small">· ${esc(n.by)}</span>`:''}<div class="tv" style="white-space:pre-wrap;color:var(--ink)">${esc(n.text)}</div></div><button class="btn sm g" data-act="editNote" data-n="${esc(n.id)}">Edit</button></div>`).join(''):'<p class="muted">No notes yet. Add mechanics cues, things to work on, or how a session went.</p>'}</section>
   <section class="hist"><h3>Test history</h3>${tests.length?tests.map(x=>`<div class="tr"><div><b>${esc(fmtDate(x.date))}</b><div class="tv">${ms.filter(m=>x.values?.[m.id]!=null&&x.values[m.id]!=='').map(m=>`${esc(m.name)} <i>${fx(m,x.values[m.id])}</i>`).join(' · ')}${condTxt(x.cond)?`<br><span class="muted">${esc(condTxt(x.cond))}</span>`:''}${x.note?`<br>${esc(x.note)}`:''}</div></div><div style="display:flex;gap:6px"><button class="btn sm g" data-act="editTest" data-t="${esc(x.id)}">Edit</button></div></div>`).join(''):'<p class="muted">No tests logged yet. Tap “Log test” after each testing day.</p>'}</section>
@@ -955,6 +961,151 @@ function importSheet(d){
   });
 }
 
+/* ---------- Blast Motion import (batting) ---------- */
+const BLAST=[
+ {k:'bat',name:'Bat speed',unit:'mph',dp:1,dir:1,re:/^(avg\.?\s*)?bat speed/i},
+ {k:'pbat',name:'Peak bat speed',unit:'mph',dp:1,dir:1,re:/peak bat speed/i},
+ {k:'hand',name:'Peak hand speed',unit:'mph',dp:1,dir:1,re:/hand speed/i},
+ {k:'ttc',name:'Time to contact',unit:'sec',dp:3,dir:-1,re:/time to contact/i},
+ {k:'rot',name:'Rotational accel.',unit:'g',dp:1,dir:1,re:/rotational acc/i},
+ {k:'pow',name:'Power',unit:'kW',dp:2,dir:1,re:/^power/i},
+ {k:'ope',name:'On-plane efficiency',unit:'%',dp:0,dir:1,re:/on.?plane eff/i},
+ {k:'aa',name:'Attack angle',unit:'°',dp:1,dir:0,re:/attack angle/i},
+ {k:'vba',name:'Vertical bat angle',unit:'°',dp:1,dir:0,re:/vertical bat angle/i},
+ {k:'ec',name:'Early connection',unit:'°',dp:0,dir:0,re:/early connection/i},
+ {k:'cai',name:'Connection at impact',unit:'°',dp:0,dir:0,re:/connection at impact/i},
+ {k:'bf',name:'Blast factor',unit:'',dp:0,dir:1,re:/blast factor/i},
+ {k:'ps',name:'Plane score',unit:'',dp:0,dir:1,re:/plane score/i},
+ {k:'cs',name:'Connection score',unit:'',dp:0,dir:1,re:/connection score/i},
+ {k:'rs',name:'Rotation score',unit:'',dp:0,dir:1,re:/rotation score/i}
+];
+const BLAST_MAIN=['bat','hand','ttc','aa','ope','rot','pow','vba'];
+function parseCsv(text){
+  text=text.replace(/^\uFEFF/,'');
+  const first=text.split(/\r?\n/).slice(0,40).join('\n');
+  const cnt=c=>(first.match(new RegExp('\\'+c,'g'))||[]).length;
+  const delim=[',',';','\t'].sort((a,b)=>cnt(b)-cnt(a))[0];
+  const rows=[];let row=[],cell='',q=false;
+  for(let i=0;i<text.length;i++){const ch=text[i];
+    if(q){if(ch==='"'){if(text[i+1]==='"'){cell+='"';i++}else q=false}else cell+=ch}
+    else if(ch==='"')q=true;else if(ch===delim){row.push(cell);cell=''}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell);rows.push(row);row=[];cell=''}
+    else cell+=ch;
+    if(rows.length>20000)break}
+  if(cell!==''||row.length){row.push(cell);rows.push(row)}
+  return rows;
+}
+async function readXlsx(buf){
+  const u8=new Uint8Array(buf),dv=new DataView(buf),td=new TextDecoder();
+  let e=-1;for(let i=u8.length-22;i>=Math.max(0,u8.length-66000);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break}}
+  if(e<0)throw new Error('not xlsx');
+  const n=dv.getUint16(e+10,true);let off=dv.getUint32(e+16,true);const files={};
+  for(let k=0;k<n;k++){const method=dv.getUint16(off+10,true),csize=dv.getUint32(off+20,true),nl=dv.getUint16(off+28,true),xl=dv.getUint16(off+30,true),cl=dv.getUint16(off+32,true),lho=dv.getUint32(off+42,true);
+    files[td.decode(u8.subarray(off+46,off+46+nl))]={method,csize,lho};off+=46+nl+xl+cl}
+  const get=async name=>{const f=files[name];if(!f)return null;const ln=dv.getUint16(f.lho+26,true),lx=dv.getUint16(f.lho+28,true);const s=f.lho+30+ln+lx;const data=u8.slice(s,s+f.csize);
+    if(f.method===0)return td.decode(data);
+    if(typeof DecompressionStream!=='function')throw new Error('no inflate');
+    return td.decode(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())};
+  const P=new DOMParser();const ss=[];const sst=await get('xl/sharedStrings.xml');
+  if(sst){const d=P.parseFromString(sst,'application/xml');for(const si of d.getElementsByTagName('si'))ss.push([...si.getElementsByTagName('t')].map(t=>t.textContent).join(''))}
+  const sheet=Object.keys(files).filter(x=>/^xl\/worksheets\/sheet\d+\.xml$/.test(x)).sort((a,b)=>parseInt(a.match(/\d+/))-parseInt(b.match(/\d+/)))[0];
+  if(!sheet)throw new Error('no sheet');
+  const x=P.parseFromString(await get(sheet),'application/xml');const rows=[];
+  const colIdx=ref=>{const m=/^([A-Z]+)/.exec(ref||'');if(!m)return-1;let n=0;for(const ch of m[1])n=n*26+ch.charCodeAt(0)-64;return n-1};
+  for(const r of x.getElementsByTagName('row')){const row=[];let ci=0;
+    for(const c of r.getElementsByTagName('c')){const i=colIdx(c.getAttribute('r'));if(i>=0)ci=i;const t=c.getAttribute('t');const v=c.getElementsByTagName('v')[0]?.textContent??'';
+      row[ci]=t==='s'?(ss[+v]??''):t==='inlineStr'?(c.getElementsByTagName('t')[0]?.textContent??''):v;ci++}
+    rows.push([...row].map(v=>v??''));if(rows.length>20000)break}
+  return rows;
+}
+const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,sept:9,oct:10,nov:11,dec:12};
+function blastDate(v){
+  const s=String(v??'').trim();if(!s)return'';const pad=n=>String(n).padStart(2,'0');
+  if(/^\d{5}(\.\d+)?$/.test(s)){const d=new Date(Math.round((parseFloat(s)-25569)*86400000));return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())}
+  let m=/(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);if(m)return m[1]+'-'+pad(m[2])+'-'+pad(m[3]);
+  m=/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(s);if(m){const y=m[3].length===2?'20'+m[3]:m[3];return y+'-'+pad(m[1])+'-'+pad(m[2])}
+  const mo=w=>MON[w.slice(0,4).toLowerCase()]||MON[w.slice(0,3).toLowerCase()];
+  m=/([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})/.exec(s);if(m&&mo(m[1]))return m[3]+'-'+pad(mo(m[1]))+'-'+pad(m[2]);
+  m=/(\d{1,2})\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})/.exec(s);if(m&&mo(m[2]))return m[3]+'-'+pad(mo(m[2]))+'-'+pad(m[1]);
+  return'';
+}
+function blastSessions(rows){
+  const hi=rows.slice(0,60).findIndex(r=>r.some(c=>/bat speed/i.test(String(c))));
+  if(hi<0)return{error:'Couldn’t find the Blast columns (no “Bat Speed” column) in that file.'};
+  const head=rows[hi].map(c=>String(c).trim());const cols={};
+  BLAST.forEach(m=>{const i=head.findIndex((h,j)=>m.re.test(h)&&!Object.values(cols).includes(j)&&!(m.k==='bat'&&/peak/i.test(h)));if(i>=0)cols[m.k]=i});
+  const di=head.findIndex(h=>/^(date|swing date|date\s*\/\s*time|created)/i.test(h));
+  const label=rows.slice(0,hi).map(r=>r.filter(Boolean).join(' ')).filter(Boolean).join(' · ').slice(0,80);
+  const byDate={};let swings=0,noDate=0;
+  for(const r of rows.slice(hi+1)){
+    const vals={};let any=false;
+    for(const [k,i] of Object.entries(cols)){const n=parseFloat(String(r[i]??'').replace(/[^\d.\-]/g,''));if(Number.isFinite(n)){vals[k]=n;any=true}}
+    if(!any||vals.bat==null)continue;
+    const d=di>=0?blastDate(r[di]):'';if(!d){noDate++;continue}
+    (byDate[d]=byDate[d]||[]).push(vals);swings++}
+  const sessions=Object.entries(byDate).sort(([a],[b])=>a.localeCompare(b)).map(([date,list])=>{
+    const avg={},max={};for(const m of BLAST){const xs=list.map(v=>v[m.k]).filter(v=>v!=null);if(xs.length){avg[m.k]=+(xs.reduce((a,b)=>a+b,0)/xs.length).toFixed(3);max[m.k]=Math.max(...xs)}}
+    return{date,swings:list.length,avg,max}});
+  return{sessions,swings,noDate,found:Object.keys(cols),label,dateCol:di>=0};
+}
+function blastPick(p){
+  const i=document.createElement('input');i.type='file';i.accept='.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';i.style.cssText='position:fixed;left:-9999px';
+  document.body.appendChild(i);
+  i.onchange=async()=>{const f=i.files&&i.files[0];i.remove();if(!f)return;
+    if(f.size>20e6)return toast('That file is too big');
+    let rows;
+    try{
+      if(/\.xls$/i.test(f.name))return toast('Old .xls files can’t be read. Export from Blast as CSV, or save as .xlsx.');
+      const buf=await f.arrayBuffer();const u=new Uint8Array(buf);
+      rows=(u[0]===0x50&&u[1]===0x4b)?await readXlsx(buf):parseCsv(new TextDecoder().decode(buf));
+    }catch(e){return toast('Couldn’t read that file. Try exporting it from Blast as a CSV.')}
+    const r=blastSessions(rows);
+    if(r.error)return toast(r.error);
+    if(!r.sessions.length)return toast(r.dateCol?'No swings with a date were found in that file.':'That file has no Date column, so swings can’t be grouped by day.');
+    blastImportSheet(p,r,f.name)};
+  i.click();
+}
+function blastImportSheet(p,r,fname){
+  const have=new Set((p.blast||[]).map(s=>s.date));const rep=r.sessions.filter(s=>have.has(s.date)).length;
+  const hasHand=metricsOf(p).some(m=>m.id==='hand');
+  sheet(`<h2>Import Blast swings</h2>
+  <p style="margin:0">${esc(fname)}${r.label?`<br><span class="muted small">${esc(r.label)}</span>`:''}</p>
+  <p style="margin:10px 0 0"><b>${r.swings}</b> swing${r.swings===1?'':'s'} on <b>${r.sessions.length}</b> day${r.sessions.length===1?'':'s'} (${esc(fmtShort(r.sessions[0].date))}${r.sessions.length>1?' to '+esc(fmtShort(r.sessions[r.sessions.length-1].date)):''}) for <b>${esc(p.name)}</b>.</p>
+  <p class="muted small">Each day becomes one session with the average of that day's swings. ${rep?`${rep} day${rep===1?' is':'s are'} already here and will be replaced. `:''}${r.noDate?`${r.noDate} swing${r.noDate===1?'':'s'} without a date were skipped. `:''}Metrics found: ${esc(r.found.map(k=>BLAST.find(m=>m.k===k).name).join(', '))}.</p>
+  ${hasHand&&r.found.includes('hand')?`<label class="chk"><input type="checkbox" name="hand" checked> Also log each day's average peak hand speed as a Hand speed test</label>`:''}
+  ${foot('Import')}`,f=>{
+    const cur=S.players[p.id];const map={};(cur.blast||[]).forEach(s=>map[s.date]=s);
+    r.sessions.forEach(s=>map[s.date]={...s,at:Date.now()});
+    let tests=[...(cur.tests||[])];
+    if(f.get('hand'))r.sessions.forEach(s=>{const v=s.avg.hand;if(v==null)return;const val=+v.toFixed(1);const t=tests.find(x=>x.date===s.date);
+      if(t){if(t.values?.hand==null)tests=tests.map(x=>x===t?{...x,values:{...x.values,hand:val}}:x)}
+      else tests.push({id:'x'+uid(),date:s.date,values:{hand:val},note:'From Blast Motion',at:Date.now()})});
+    put('players',{...cur,blast:Object.values(map).sort((a,b)=>a.date.localeCompare(b.date)),tests});
+    toast(`Imported ${r.sessions.length} Blast session${r.sessions.length===1?'':'s'}`);
+  });
+}
+const bfx=(m,v)=>v==null?'–':(+v).toFixed(m.dp);
+function blastHtml(p){
+  const ss=p.blast||[];
+  const head=`<div class="mh"><h3>Batting · Blast Motion</h3><button class="btn sm p" data-act="blastImport">Import file</button></div>`;
+  if(!ss.length)return`<section class="hist" style="margin-bottom:12px">${head}<p class="muted">Import a CSV or Excel export from the Blast Baseball app to see bat speed, hand speed, time to contact, attack angle and more for each session.</p></section>`;
+  const last=ss[ss.length-1],prev=ss[ss.length-2];
+  const tiles=BLAST_MAIN.map(k=>BLAST.find(m=>m.k===k)).filter(m=>last.avg[m.k]!=null).map(m=>{
+    let d='';if(prev&&prev.avg[m.k]!=null){const diff=last.avg[m.k]-prev.avg[m.k];const r=+diff.toFixed(m.dp);
+      if(r!==0){const good=m.dir===0?null:(m.dir>0?diff>0:diff<0);d=`<span class="small" style="font-weight:700;color:${good==null?'var(--mute)':good?'var(--good)':'var(--bad)'}">${r>0?'+':''}${r.toFixed(m.dp)}</span>`}}
+    return`<div class="btile"><div class="muted small">${esc(m.name)}</div><div class="bval">${bfx(m,last.avg[m.k])}<small> ${esc(m.unit)}</small></div>${d}</div>`}).join('');
+  const sc=ss.filter(s=>s.avg.bat!=null).slice(-12);let chart='';
+  if(sc.length>1){const vs=sc.map(s=>s.avg.bat),lo=Math.min(...vs)-1,hi=Math.max(...vs)+1,W=300,H=90;
+    const pts=sc.map((s,i)=>[10+i*(W-20)/(sc.length-1),H-10-(s.avg.bat-lo)/(hi-lo)*(H-24)]);
+    chart=`<div class="muted small" style="margin-top:12px">Average bat speed by session</div><svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Bat speed went from ${vs[0].toFixed(1)} to ${vs[vs.length-1].toFixed(1)} mph"><polyline points="${pts.map(q=>q.map(n=>n.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="var(--red)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>${pts.map((q,i)=>`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${i===pts.length-1?5:3}" fill="${i===pts.length-1?'var(--card)':'var(--red)'}" stroke="var(--red)" stroke-width="2"/>`).join('')}</svg><div class="muted small" style="display:flex;justify-content:space-between"><span>${esc(fmtShort(sc[0].date))} · ${vs[0].toFixed(1)}</span><span>${esc(fmtShort(sc[sc.length-1].date))} · ${vs[vs.length-1].toFixed(1)} mph</span></div>`}
+  const extra=['bf','ps','cs','rs','ec','cai','pbat'].map(k=>BLAST.find(m=>m.k===k)).filter(m=>last.avg[m.k]!=null).map(m=>`${esc(m.name)} ${bfx(m,last.avg[m.k])}${m.unit==='°'?'°':m.unit?' '+esc(m.unit):''}`).join(' · ');
+  const rows=[...ss].reverse().slice(0,8).map(s=>`<tr><td>${esc(fmtShort(s.date))}</td><td>${s.swings}</td><td>${s.avg.bat!=null?s.avg.bat.toFixed(1):'–'}</td><td>${s.max.bat!=null?s.max.bat.toFixed(1):'–'}</td><td>${s.avg.hand!=null?s.avg.hand.toFixed(1):'–'}</td><td><button class="btn sm g" type="button" data-act="blastDel" data-d="${esc(s.date)}" aria-label="Remove ${esc(fmtShort(s.date))} session">Remove</button></td></tr>`).join('');
+  return`<section class="hist" style="margin-bottom:12px">${head}
+  <div class="muted small">Latest session ${esc(fmtDate(last.date))} · ${last.swings} swing${last.swings===1?'':'s'} · averages${prev?' · change vs '+esc(fmtShort(prev.date)):''}</div>
+  <div class="btiles">${tiles}</div>${extra?`<p class="muted small" style="margin:10px 0 0">${extra}</p>`:''}${chart}
+  <div style="overflow-x:auto;margin-top:12px"><table class="btab"><thead><tr><th>Session</th><th>Swings</th><th>Avg bat</th><th>Top bat</th><th>Hand</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+}
+
 /* ---------- share ---------- */
 function message(p){
   const t=S.teams[p.teamId];
@@ -965,6 +1116,7 @@ function message(p){
     if(st.goal!=null)l+=` | Goal ${fx(m,st.goal)}${st.pct===100?' ✅ reached':''}`;
     lines.push(l)});
   const lp=latestPRs(p);if(lp.length)lines.push('','NEW PERSONAL RECORD: '+lp.map(m=>m.name).join(', ')+'!');
+  const bl=(p.blast||[]).slice(-1)[0];if(bl&&bl.avg.bat!=null)lines.push('','BLAST ('+fmtShort(bl.date)+', '+bl.swings+' swings): bat speed '+bl.avg.bat.toFixed(1)+' mph avg'+(bl.avg.hand!=null?', hand speed '+bl.avg.hand.toFixed(1)+' mph':'')+(bl.avg.ttc!=null?', time to contact '+bl.avg.ttc.toFixed(3)+' sec':'')+(bl.avg.aa!=null?', attack angle '+bl.avg.aa.toFixed(1)+'°':''));
   const ln=[...(p.notes||[])].sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.at||0)-(a.at||0))[0];if(ln)lines.push('','Coach note: '+ln.text);
   if(p.shareId&&mode==='cloud')lines.push('','See all your charts: '+viewUrl(p));
   lines.push('','Keep working! – '+signOff());return lines.join('\n');
@@ -1082,7 +1234,7 @@ document.addEventListener('click',e=>{
   const p=S.players[S.pid];
   ({newTeam:()=>teamSheet(),editTeam:()=>teamSheet(S.teams[S.team]),newPlayer:()=>playerSheet(),
     home:()=>{S.view='home';render()},editPlayer:()=>playerSheet(p),logTest:()=>testSheet(p),
-    editTest:()=>testSheet(p,(p.tests||[]).find(t=>t.id===b.dataset.t)),goals:()=>goalSheet(p),addNote:()=>noteSheet(p),editNote:()=>noteSheet(p,(p.notes||[]).find(n=>n.id===b.dataset.n)),addStat:()=>statSheet(p),share:()=>shareSheet(p),sendCoach:()=>sendPlayerSheet(p),leaders:()=>leaderSheet(S.team),testDay:()=>testDaySheet(S.team),attend:()=>attendanceSheet(S.team),compare:()=>compareSheet(p),report:()=>reportCard(p),recap:()=>recapVideo(p).catch(()=>toast('Couldn’t record the recap here')),viewLink:()=>viewLinkSheet(p),addDrill:()=>drillSheet(p),editDrill:()=>drillSheet(p,(p.drills||[]).find(d=>d.id===b.dataset.d)),toggleDrill:()=>{const cur=S.players[p.id];put('players',{...cur,drills:(cur.drills||[]).map(d=>d.id===b.dataset.d?{...d,done:!d.done}:d)})},appLogo:()=>appLogoSheet(),camera:()=>camSheet(p),
+    editTest:()=>testSheet(p,(p.tests||[]).find(t=>t.id===b.dataset.t)),goals:()=>goalSheet(p),addNote:()=>noteSheet(p),editNote:()=>noteSheet(p,(p.notes||[]).find(n=>n.id===b.dataset.n)),addStat:()=>statSheet(p),share:()=>shareSheet(p),blastImport:()=>blastPick(p),blastDel:()=>{if(b.dataset.armed){const cur=S.players[p.id];put('players',{...cur,blast:(cur.blast||[]).filter(s=>s.date!==b.dataset.d)});toast('Session removed')}else{b.dataset.armed=1;b.textContent='Tap to confirm';b.style.color='var(--bad)'}},sendCoach:()=>sendPlayerSheet(p),leaders:()=>leaderSheet(S.team),testDay:()=>testDaySheet(S.team),attend:()=>attendanceSheet(S.team),compare:()=>compareSheet(p),report:()=>reportCard(p),recap:()=>recapVideo(p).catch(()=>toast('Couldn’t record the recap here')),viewLink:()=>viewLinkSheet(p),addDrill:()=>drillSheet(p),editDrill:()=>drillSheet(p,(p.drills||[]).find(d=>d.id===b.dataset.d)),toggleDrill:()=>{const cur=S.players[p.id];put('players',{...cur,drills:(cur.drills||[]).map(d=>d.id===b.dataset.d?{...d,done:!d.done}:d)})},appLogo:()=>appLogoSheet(),camera:()=>camSheet(p),
     colors:()=>colorSheet(),settings:()=>settingsSheet(),coachName:()=>coachSheet(),sample:()=>addSample(),signin:()=>signInSheet(),rmStat:()=>{if(b.dataset.armed){const id=b.dataset.m;const goals={...(p.goals||{})};delete goals[id];put('players',{...p,custom:(p.custom||[]).filter(m=>m.id!==id),goals});toast('Stat removed')}else{b.dataset.armed=1;b.textContent='Tap to confirm';b.style.color='var(--bad)'}}
   })[b.dataset.act]?.();
 });
