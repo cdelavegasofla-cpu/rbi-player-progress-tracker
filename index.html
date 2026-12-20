@@ -376,6 +376,7 @@ function renderPlayer(){
     <button class="btn" data-act="compare">Compare</button>
     <button class="btn" data-act="report">Report card</button>
     <button class="btn" data-act="recap">Recap video</button>
+    <button class="btn" data-act="sendCoach">Send to coach</button>
     ${mode==='cloud'?`<button class="btn" data-act="viewLink">Player link</button>`:`<button class="btn" data-act="addDrill">+ Drill</button>`}
   </div>
   ${!act.length?`<div class="empty" style="margin-bottom:12px"><h3>No tests yet</h3><p class="muted">Tap “Log test” and fill in whatever you tested: dash times and 10-yard split, exit velo, hand speed, arm velo, pop time or grip strength.</p></div>`:''}
@@ -865,6 +866,95 @@ function appLogoSheet(){
     im.onerror=()=>{URL.revokeObjectURL(u);warn('That file isn’t a picture this phone can open.')};im.src=u};
 }
 
+/* ---------- send players to another coach, backup and restore ---------- */
+const RBI_FILE='rbi-player-progress-tracker';
+const cleanStr=(v,n)=>typeof v==='string'?v.slice(0,n):'';
+const okLogo=v=>typeof v==='string'&&/^data:image\/(png|jpeg|webp);base64,/.test(v)&&v.length<400000?v:'';
+function cleanPlayerIn(x){
+  if(!x||typeof x!=='object'||typeof x.id!=='string'||!/^[\w-]{1,60}$/.test(x.id)||typeof x.name!=='string')return null;
+  const p=JSON.parse(JSON.stringify(x));p.name=cleanStr(p.name,60)||'Player';
+  ['tests','notes','drills','custom'].forEach(k=>{if(p[k]!=null&&!Array.isArray(p[k]))delete p[k]});
+  if(p.goals!=null&&typeof p.goals!=='object')delete p.goals;
+  return p;
+}
+function playerOut(p,{phone=false,notes=true}={}){
+  const c=JSON.parse(JSON.stringify(p));delete c.shareId;if(!phone)delete c.phone;if(!notes)delete c.notes;return c;
+}
+async function saveJson(obj,name,title){
+  const blob=new Blob([JSON.stringify(obj)],{type:'application/json'});
+  await saveFile(blob,name,title);
+}
+function sendPlayerSheet(p){
+  const t=S.teams[p.teamId];const mates=Object.values(S.players).filter(x=>x.teamId===p.teamId);
+  sheet(`<h2>Send to another coach</h2>
+  <p class="muted small" style="margin:0">Makes a small file with player info, tests, goals and drills. Text, email or AirDrop it to the other coach. In their app they tap Settings › Import a file, and the players land on their team.</p>
+  <label class="chk"><input type="radio" name="who" value="one" checked> Just ${esc(p.name)}</label>
+  <label class="chk"><input type="radio" name="who" value="team"> The whole team: ${esc(t?.name||'this team')} (${mates.length} player${mates.length===1?'':'s'})</label>
+  <label class="chk"><input type="checkbox" name="notes" checked> Include coach notes</label>
+  <label class="chk"><input type="checkbox" name="phone"> Include phone numbers</label>
+  ${foot('Make file')}`,f=>{
+    const list=f.get('who')==='team'?mates:[p];const opts={phone:!!f.get('phone'),notes:!!f.get('notes')};
+    const data={app:RBI_FILE,kind:'players',v:1,at:Date.now(),from:coachName||'',team:{name:t?.name||'',logo:t?.logo||''},players:list.map(x=>playerOut(x,opts))};
+    const nm=list.length===1?safeName(p.name):safeName(t?.name||'team');
+    saveJson(data,nm+' - RBI players.json',nm).then(()=>toast('File ready to send')).catch(()=>toast('Couldn’t make the file here'));
+  });
+}
+function backupNow(){
+  const data={app:RBI_FILE,kind:'backup',v:1,at:Date.now(),from:coachName||'',teams:Object.values(S.teams),players:Object.values(S.players),settings:{coach:coachName||'',theme:themePick,appLogo:typeof appLogo==='string'?appLogo:''}};
+  saveJson(data,'RBI backup '+today()+'.json','RBI backup').then(()=>{try{localStorage.setItem('esbt-lastbackup',today())}catch(e){}toast('Backup saved')}).catch(()=>toast('Couldn’t save the backup here'));
+}
+function lastBackup(){try{return localStorage.getItem('esbt-lastbackup')||''}catch(e){return''}}
+function importPick(){
+  const i=document.createElement('input');i.type='file';i.accept='.json,application/json,text/plain';i.style.cssText='position:fixed;left:-9999px';
+  document.body.appendChild(i);
+  i.onchange=async()=>{const f=i.files&&i.files[0];i.remove();if(!f)return;
+    if(f.size>25e6)return toast('That file is too big to be an RBI file');
+    let d;try{d=JSON.parse(await f.text())}catch(e){d=null}
+    if(!d||d.app!==RBI_FILE||!Array.isArray(d.players))return toast('That isn’t an RBI player or backup file');
+    importSheet(d)};
+  i.click();
+}
+function importSheet(d){
+  if(mode==='loading')return toast('Sign in first');
+  const players=d.players.map(cleanPlayerIn).filter(Boolean);
+  if(!players.length)return toast('No players found in that file');
+  const when=d.at?new Date(d.at).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'';
+  if(d.kind==='backup'){
+    const teams=(Array.isArray(d.teams)?d.teams:[]).filter(t=>t&&typeof t.id==='string'&&/^[\w-]{1,60}$/.test(t.id)&&typeof t.name==='string');
+    const upd=players.filter(p=>S.players[p.id]).length;
+    sheet(`<h2>Restore backup</h2>
+    <p style="margin:0">${teams.length} team${teams.length===1?'':'s'} and ${players.length} player${players.length===1?'':'s'}${when?`, saved ${esc(when)}`:''}${d.from?` by ${esc(cleanStr(d.from,40))}`:''}.</p>
+    <p class="muted small">Nothing on this phone is deleted. Players already here are updated to the backup's version${upd?` (${upd} of them)`:''}.</p>
+    <label class="chk"><input type="checkbox" name="settings" checked> Also restore coach name, colors and app logo</label>
+    ${foot('Restore')}`,f=>{
+      teams.forEach(t=>put('teams',{...t,name:cleanStr(t.name,60),logo:okLogo(t.logo)}));
+      players.forEach(p=>{if(!teams.find(t=>t.id===p.teamId)&&!S.teams[p.teamId]){const t={id:p.teamId||('t'+uid()),name:'Restored team',at:Date.now()};put('teams',t);p.teamId=t.id}put('players',p)});
+      const st=d.settings||{};
+      if(f.get('settings')){
+        if(typeof st.coach==='string'){coachName=cleanStr(st.coach,40);try{localStorage.setItem('esbt-coach',coachName)}catch(e){}showCoach()}
+        if(st.theme&&typeof st.theme==='object'&&(THEMES[st.theme.preset]||st.theme.preset==='custom')){themePick=st.theme;try{localStorage.setItem('esbt-theme',JSON.stringify(themePick))}catch(e){}applyTheme(themePick)}
+        const lg=okLogo(st.appLogo);if(lg||st.appLogo===''){appLogo=lg;try{lg?localStorage.setItem('esbt-applogo',lg):localStorage.removeItem('esbt-applogo')}catch(e){}showLogo()}
+      }
+      if(!S.teams[S.team])S.team=(teams[0]||{}).id||Object.keys(S.teams)[0];
+      S.view='home';render();toast(`Restored ${players.length} player${players.length===1?'':'s'}`);
+    });
+    return;
+  }
+  const fromTeam=cleanStr(d.team?.name,60);const myTeams=Object.values(S.teams).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  const match=myTeams.find(t=>fromTeam&&t.name.toLowerCase()===fromTeam.toLowerCase());
+  sheet(`<h2>Import player${players.length===1?'':'s'}</h2>
+  <p style="margin:0">${d.from?`From ${esc(cleanStr(d.from,40))}`:'From another coach'}${when?` · ${esc(when)}`:''}</p>
+  <ul style="margin:8px 0 0;padding-left:20px">${players.slice(0,12).map(p=>`<li>${esc(p.name)}${p.number?' #'+esc(String(p.number).slice(0,4)):''} · ${(p.tests||[]).length} test${(p.tests||[]).length===1?'':'s'}${S.players[p.id]?' <span class="muted small">(already here, will update)</span>':''}</li>`).join('')}${players.length>12?`<li>and ${players.length-12} more</li>`:''}</ul>
+  <label for="impTeam">Add to team</label>
+  <select id="impTeam" name="team">${myTeams.map(t=>`<option value="${esc(t.id)}" ${(match?match.id===t.id:t.id===S.team)?'selected':''}>${esc(t.name)}</option>`).join('')}<option value="__new" ${!myTeams.length||(!match&&fromTeam)?'selected':''}>New team${fromTeam?': '+esc(fromTeam):''}</option></select>
+  ${foot('Import')}`,f=>{
+    let tid=f.get('team');
+    if(tid==='__new'||!S.teams[tid]){const t={id:'t'+uid(),name:fromTeam||'Imported players',logo:okLogo(d.team?.logo),at:Date.now()};put('teams',t);tid=t.id}
+    players.forEach(p=>{const cur=S.players[p.id];put('players',{...p,teamId:tid,shareId:cur?.shareId})});
+    S.team=tid;S.view='home';render();toast(`Imported ${players.length} player${players.length===1?'':'s'}`);
+  });
+}
+
 /* ---------- share ---------- */
 function message(p){
   const t=S.teams[p.teamId];
@@ -955,6 +1045,8 @@ function settingsSheet(){
     <button class="btn" type="button" id="stName">Coach name: ${esc(coachName||'not set')}</button>
     <button class="btn" type="button" id="stColors">Colors</button>
     <button class="btn" type="button" id="stLogo">App logo</button>
+    <button class="btn" type="button" id="stBackup">Back up all data${lastBackup()?` · last ${esc(fmtShort(lastBackup()))}`:''}</button>
+    <button class="btn" type="button" id="stImport">Import a file (players or backup)</button>
     <button class="btn" type="button" id="stSample">Add sample player (Nick Diaz)</button>
     ${mode==='cloud'?`<button class="btn" type="button" id="stOut">Sign out</button>`:''}
   </div>
@@ -962,6 +1054,8 @@ function settingsSheet(){
   $('#stName').onclick=()=>{dlg.close();setTimeout(coachSheet,50)};
   $('#stLogo').onclick=()=>{dlg.close();setTimeout(appLogoSheet,50)};
   $('#stColors').onclick=()=>{dlg.close();setTimeout(colorSheet,50)};
+  $('#stBackup').onclick=()=>{dlg.close();backupNow()};
+  $('#stImport').onclick=()=>{dlg.close();importPick()};
   $('#stSample').onclick=()=>{dlg.close();addSample()};
   const o=$('#stOut');if(o)o.onclick=()=>{dlg.close();auth.signOut()};
 }
@@ -988,7 +1082,7 @@ document.addEventListener('click',e=>{
   const p=S.players[S.pid];
   ({newTeam:()=>teamSheet(),editTeam:()=>teamSheet(S.teams[S.team]),newPlayer:()=>playerSheet(),
     home:()=>{S.view='home';render()},editPlayer:()=>playerSheet(p),logTest:()=>testSheet(p),
-    editTest:()=>testSheet(p,(p.tests||[]).find(t=>t.id===b.dataset.t)),goals:()=>goalSheet(p),addNote:()=>noteSheet(p),editNote:()=>noteSheet(p,(p.notes||[]).find(n=>n.id===b.dataset.n)),addStat:()=>statSheet(p),share:()=>shareSheet(p),leaders:()=>leaderSheet(S.team),testDay:()=>testDaySheet(S.team),attend:()=>attendanceSheet(S.team),compare:()=>compareSheet(p),report:()=>reportCard(p),recap:()=>recapVideo(p).catch(()=>toast('Couldn’t record the recap here')),viewLink:()=>viewLinkSheet(p),addDrill:()=>drillSheet(p),editDrill:()=>drillSheet(p,(p.drills||[]).find(d=>d.id===b.dataset.d)),toggleDrill:()=>{const cur=S.players[p.id];put('players',{...cur,drills:(cur.drills||[]).map(d=>d.id===b.dataset.d?{...d,done:!d.done}:d)})},appLogo:()=>appLogoSheet(),camera:()=>camSheet(p),
+    editTest:()=>testSheet(p,(p.tests||[]).find(t=>t.id===b.dataset.t)),goals:()=>goalSheet(p),addNote:()=>noteSheet(p),editNote:()=>noteSheet(p,(p.notes||[]).find(n=>n.id===b.dataset.n)),addStat:()=>statSheet(p),share:()=>shareSheet(p),sendCoach:()=>sendPlayerSheet(p),leaders:()=>leaderSheet(S.team),testDay:()=>testDaySheet(S.team),attend:()=>attendanceSheet(S.team),compare:()=>compareSheet(p),report:()=>reportCard(p),recap:()=>recapVideo(p).catch(()=>toast('Couldn’t record the recap here')),viewLink:()=>viewLinkSheet(p),addDrill:()=>drillSheet(p),editDrill:()=>drillSheet(p,(p.drills||[]).find(d=>d.id===b.dataset.d)),toggleDrill:()=>{const cur=S.players[p.id];put('players',{...cur,drills:(cur.drills||[]).map(d=>d.id===b.dataset.d?{...d,done:!d.done}:d)})},appLogo:()=>appLogoSheet(),camera:()=>camSheet(p),
     colors:()=>colorSheet(),settings:()=>settingsSheet(),coachName:()=>coachSheet(),sample:()=>addSample(),signin:()=>signInSheet(),rmStat:()=>{if(b.dataset.armed){const id=b.dataset.m;const goals={...(p.goals||{})};delete goals[id];put('players',{...p,custom:(p.custom||[]).filter(m=>m.id!==id),goals});toast('Stat removed')}else{b.dataset.armed=1;b.textContent='Tap to confirm';b.style.color='var(--bad)'}}
   })[b.dataset.act]?.();
 });
