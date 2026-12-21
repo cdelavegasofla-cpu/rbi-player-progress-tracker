@@ -52,7 +52,7 @@ body{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-selec
 <header>
   <div class="top">
     <img id="logo" alt="RBI logo">
-    <div class="brand"><h1>RBI<span>Player Progress Tracker</span></h1><p class="tagline">Record. Benchmark. Improve.</p></div>
+    <div class="brand"><h1>RBI<span>Player Progress Tracker</span></h1><p class="tagline">Record. Benchmark. Improve. <span class="betatag">BETA</span></p></div>
     <button class="btn sm g" data-act="settings" style="margin-left:auto">Settings</button>
   </div>
   <div id="coach"></div>
@@ -149,6 +149,8 @@ body.viewer [data-act],body.viewer .acts,body.viewer #coach button,body.viewer .
 .bval{font:700 24px/1.1 Oswald,Impact,sans-serif}.bval small{font:500 12px Inter,sans-serif;color:var(--mute)}
 .btab{width:100%;border-collapse:collapse;font-size:14px}.btab th{text-align:left;font-weight:600;color:var(--mute);font-size:12px;padding:6px 6px 6px 0}.btab td{padding:6px 6px 6px 0;border-top:1px solid var(--line);white-space:nowrap}
 .bkup{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--red);border-radius:14px;padding:12px 14px;margin:0 0 12px}.bkup .small{color:var(--mute);margin-top:2px}.bkbtns{display:flex;gap:8px}
+.betatag{display:inline-block;font:700 9px/1 Inter,sans-serif;letter-spacing:.08em;color:var(--onred);background:var(--red);border-radius:4px;padding:3px 5px;margin-left:4px;vertical-align:1px}
+.steps{margin:6px 0 8px;padding-left:22px;display:grid;gap:4px}
 .warn{color:var(--bad);font-size:14px;min-height:20px;margin-top:8px}
 .sw{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.swb{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px;border-radius:14px;background:var(--bg);border:2px solid var(--line);font-weight:600;text-align:left}.swb[aria-pressed=true]{border-color:var(--red)}.swb span{flex:none;width:44px;height:40px;border-radius:10px;border:1px solid;display:grid;place-items:center;font:700 16px Oswald,sans-serif;position:relative}.swb i{position:absolute;right:4px;bottom:4px;width:10px;height:10px;border-radius:50%}
 .row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}input[type=color]{padding:4px;height:48px}
@@ -339,6 +341,7 @@ function boot(){
   mode='local';loadLocal();setSync('Saved on this phone only');render();
   if(VIEW_ID){$('#roster').innerHTML='<div class="empty"><h3>Player links are turned off</h3><p class="muted">Ask your coach to text you your chart or report card instead.</p></div>';return}
   moveCloudToPhone();
+  maybeWelcome();
 }
 
 /* ---------- player info ---------- */
@@ -1140,6 +1143,50 @@ function backupDue(){
 function backupBanner(){return backupDue()?`<div class="bkup" role="status"><div><b>Back up your players</b><div class="small">${lastBackup()?'Last backup '+esc(fmtShort(lastBackup()))+'. ':''}Player data is saved only on this phone. A backup file keeps it safe if the phone is lost or replaced.</div></div><div class="bkbtns"><button class="btn sm p" data-act="backupNow">Back up now</button><button class="btn sm g" data-act="backupLater">Later</button></div></div>`:''}
 function backupNudge(force){if(force||backupDue())sheet(`<h2>Back up your players</h2><p style="margin:0">Player data is saved only on this phone, never on a server. Save a backup file to email, Google Drive or iCloud so you can restore it on a new phone.</p>${foot('Back up now')}`,()=>{backupNow()})}
 
+/* ---------- beta: welcome, Home Screen tip, feedback ---------- */
+const APP_VERSION='Beta 0.9 · Dec 21, 2026';
+const errLog=[];
+window.addEventListener('error',e=>{errLog.push((e.message||'error')+' @'+(e.lineno||'?'));if(errLog.length>5)errLog.shift()});
+window.addEventListener('unhandledrejection',e=>{errLog.push('promise: '+String(e.reason&&e.reason.message||e.reason).slice(0,120));if(errLog.length>5)errLog.shift()});
+const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isStandalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
+let installEvt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});
+function homeScreenHtml(){
+  if(isNative()||isStandalone())return'';
+  if(isIOS())return`<h3 class="grp">Add it to your Home Screen</h3><ol class="steps"><li>Open this page in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (the square with an arrow).</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol><p class="muted small" style="margin:0">Then always open RBI from the Home Screen icon. Safari can clear data for websites you haven't opened in a while; the Home Screen app keeps it safer.</p>`;
+  return`<h3 class="grp">Add it to your Home Screen</h3>${installEvt?'<button class="btn p" type="button" id="wInstall" style="width:100%">Install the app</button>':'<ol class="steps"><li>Open this page in <b>Chrome</b>.</li><li>Tap the <b>⋮</b> menu.</li><li>Tap <b>Add to Home screen</b> or <b>Install app</b>.</li></ol>'}`;
+}
+function welcomeSheet(){
+  try{localStorage.setItem('esbt-welcomed',APP_VERSION)}catch(e){}
+  sheet(`<h2>Welcome to the RBI beta</h2>
+  <p style="margin:0">Thanks for testing <b>RBI Player Progress Tracker</b>. Record. Benchmark. Improve.</p>
+  <h3 class="grp">Your data stays with you</h3>
+  <p class="muted small" style="margin:0">Players and stats are saved only on this device, never on a server. Use <b>Settings › Back up all data</b> every couple of weeks and keep the file in your email or cloud drive.</p>
+  ${homeScreenHtml()}
+  <h3 class="grp">Start in a minute</h3>
+  <ol class="steps"><li>Tap <b>+ Team</b> and name your team.</li><li>Tap <b>+ Player</b> for each player.</li><li>Open a player and tap <b>+ Log test</b>, or use <b>Testing day</b> for the whole roster.</li></ol>
+  <p class="muted small" style="margin:0">Want to look around first? <b>Settings › Add sample player</b> adds Nick Diaz with a full season of tests.</p>
+  <h3 class="grp">Tell us what breaks</h3>
+  <p class="muted small" style="margin:0">Anything confusing or broken? <b>Settings › Send feedback</b>. Every note helps.</p>
+  ${foot("Let's go")}`,()=>{try{localStorage.setItem('esbt-welcomed',APP_VERSION)}catch(e){}});
+  const ib=document.getElementById('wInstall');if(ib)ib.onclick=async()=>{try{installEvt.prompt();await installEvt.userChoice}catch(e){}installEvt=null;ib.remove()};
+}
+function maybeWelcome(){let seen='';try{seen=localStorage.getItem('esbt-welcomed')||''}catch(e){}if(!seen&&!VIEW_ID)setTimeout(welcomeSheet,400)}
+function feedbackSheet(){
+  sheet(`<h2>Send feedback</h2>
+  <p class="muted small" style="margin:0">What happened, what you expected, or what you'd love to see. Your players' data is not included.</p>
+  <label for="fbt">Your feedback</label><textarea id="fbt" name="text" rows="5" maxlength="2000" required placeholder="e.g. The video timer was hard to line up on my phone"></textarea>
+  <label class="chk"><input type="checkbox" name="tech" checked> Include phone and app details (helps fix bugs)</label>
+  ${foot('Send')}`,f=>{
+    const tech=f.get('tech')?`\n\n— ${APP_VERSION}\n${navigator.userAgent}\nScreen ${screen.width}x${screen.height}${isNative()?' · installed app':isStandalone()?' · home screen':' · browser'}${errLog.length?'\nErrors: '+errLog.join(' | '):''}`:'';
+    const body='RBI beta feedback'+(coachName?' from '+coachName:'')+':\n\n'+f.get('text').trim()+tech;
+    if(FEEDBACK_EMAIL){location.href='mailto:'+FEEDBACK_EMAIL+'?subject='+encodeURIComponent('RBI beta feedback')+'&body='+encodeURIComponent(body);return}
+    if(navigator.share)navigator.share({title:'RBI beta feedback',text:body}).catch(()=>{});
+    else{navigator.clipboard?.writeText(body).then(()=>toast('Copied. Paste it in a text or email to the person who invited you.')).catch(()=>{})}
+  });
+}
+const FEEDBACK_EMAIL='';
+
 /* ---------- share ---------- */
 function message(p){
   const t=S.teams[p.teamId];
@@ -1233,14 +1280,19 @@ function settingsSheet(){
     <button class="btn" type="button" id="stLogo">App logo</button>
     <button class="btn" type="button" id="stBackup">Back up all data${lastBackup()?` · last ${esc(fmtShort(lastBackup()))}`:''}</button>
     <button class="btn" type="button" id="stImport">Import a file (players or backup)</button>
+    <button class="btn" type="button" id="stFeedback">Send feedback</button>
+    <button class="btn" type="button" id="stWelcome">Getting started tips</button>
     <button class="btn" type="button" id="stSample">Add sample player (Nick Diaz)</button>
   </div>
+  <p class="muted small" style="text-align:center;margin:12px 0 0">RBI Player Progress Tracker · ${esc(APP_VERSION)}</p>
   <div class="foot"><button class="btn g" data-close type="button">Done</button></div>`,()=>{});
   $('#stName').onclick=()=>{dlg.close();setTimeout(coachSheet,50)};
   $('#stLogo').onclick=()=>{dlg.close();setTimeout(appLogoSheet,50)};
   $('#stColors').onclick=()=>{dlg.close();setTimeout(colorSheet,50)};
   $('#stBackup').onclick=()=>{dlg.close();backupNow()};
   $('#stImport').onclick=()=>{dlg.close();importPick()};
+  $('#stFeedback').onclick=()=>{dlg.close();setTimeout(feedbackSheet,50)};
+  $('#stWelcome').onclick=()=>{dlg.close();setTimeout(welcomeSheet,50)};
   $('#stSample').onclick=()=>{dlg.close();addSample()};
   const o=$('#stOut');if(o)o.onclick=()=>{dlg.close();auth.signOut()};
 }
