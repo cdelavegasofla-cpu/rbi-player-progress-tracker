@@ -148,6 +148,7 @@ body.viewer [data-act],body.viewer .acts,body.viewer #coach button,body.viewer .
 .btile{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:2px}
 .bval{font:700 24px/1.1 Oswald,Impact,sans-serif}.bval small{font:500 12px Inter,sans-serif;color:var(--mute)}
 .btab{width:100%;border-collapse:collapse;font-size:14px}.btab th{text-align:left;font-weight:600;color:var(--mute);font-size:12px;padding:6px 6px 6px 0}.btab td{padding:6px 6px 6px 0;border-top:1px solid var(--line);white-space:nowrap}
+.bkup{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--red);border-radius:14px;padding:12px 14px;margin:0 0 12px}.bkup .small{color:var(--mute);margin-top:2px}.bkbtns{display:flex;gap:8px}
 .warn{color:var(--bad);font-size:14px;min-height:20px;margin-top:8px}
 .sw{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.swb{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px;border-radius:14px;background:var(--bg);border:2px solid var(--line);font-weight:600;text-align:left}.swb[aria-pressed=true]{border-color:var(--red)}.swb span{flex:none;width:44px;height:40px;border-radius:10px;border:1px solid;display:grid;place-items:center;font:700 16px Oswald,sans-serif;position:relative}.swb i{position:absolute;right:4px;bottom:4px;width:10px;height:10px;border-radius:50%}
 .row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}input[type=color]{padding:4px;height:48px}
@@ -309,13 +310,35 @@ async function bootViewer(){
   }catch(e){setSync('Couldn’t load this player. Check your connection and try again.')}
 }
 
+/* Player data stays on this phone only. Cloud sync is switched off.
+   One-time move: a phone that was signed in to the old cloud copies its teams here, then signs out. */
+async function moveCloudToPhone(){
+  if(!cloudReady)return;
+  try{if(localStorage.getItem('esbt-cloud-moved'))return}catch(e){return}
+  const done=()=>{try{localStorage.setItem('esbt-cloud-moved',String(Date.now()))}catch(e){}};
+  try{
+    firebase.initializeApp(CFG);const a=firebase.auth();
+    const u=await new Promise(r=>{const off=a.onAuthStateChanged(x=>{off();r(x)})});
+    if(!u){done();return}
+    setSync('Moving your teams from the cloud to this phone…');
+    const f=firebase.firestore();
+    const [ts,ps]=await Promise.all([f.collection('teams').get(),f.collection('players').get()]);
+    let n=0;
+    ts.docs.forEach(d=>{if(!S.teams[d.id])S.teams[d.id]={...d.data(),id:d.id}});
+    ps.docs.forEach(d=>{const p={...d.data(),id:d.id};delete p.shareId;if(!S.players[d.id]){S.players[d.id]=p;n++}});
+    saveLocal();done();
+    try{await a.signOut()}catch(e){}
+    try{await f.terminate();await f.clearPersistence()}catch(e){}
+    if(!S.teams[S.team])S.team=Object.keys(S.teams)[0];
+    render();setSync('Saved on this phone only');
+    toast(n?`Moved ${n} player${n===1?'':'s'} from the cloud to this phone`:'Your teams are now saved on this phone');
+    setTimeout(()=>{if(n)backupNudge(true)},1500);
+  }catch(e){setSync('Saved on this phone only')}
+}
 function boot(){
-  if(VIEW_ID&&cloudReady){bootViewer();return}
-  if(cloudReady){
-    try{firebase.initializeApp(CFG);db=firebase.firestore();db.enablePersistence().catch(()=>{});auth=firebase.auth()}catch(e){mode='local';loadLocal();setSync('Saved on this phone only');render();return}
-    setSync('Signing in…');
-    auth.onAuthStateChanged(u=>{me=u;stopCloud();if(u){if(dlg.open)dlg.close();startCloud()}else{mode='loading';S.teams={};S.players={};render();setSync('Sign in to see your teams');signInSheet()}});
-  }else{mode='local';loadLocal();setSync('Saved on this phone only');render()}
+  mode='local';loadLocal();setSync('Saved on this phone only');render();
+  if(VIEW_ID){$('#roster').innerHTML='<div class="empty"><h3>Player links are turned off</h3><p class="muted">Ask your coach to text you your chart or report card instead.</p></div>';return}
+  moveCloudToPhone();
 }
 
 /* ---------- player info ---------- */
@@ -355,7 +378,7 @@ function render(){
   else{
     const t=S.teams[S.team];
     const ps=Object.values(S.players).filter(p=>p.teamId===S.team).sort((a,b)=>(+a.number||999)-(+b.number||999)||a.name.localeCompare(b.name));
-    r.innerHTML=`<div class="bar"><h2>${esc(t.name)}</h2><div style="display:flex;gap:8px"><button class="btn sm g" data-act="editTeam">Edit team</button><button class="btn sm p" data-act="newPlayer">+ Player</button></div></div><div class="teamtools"><button class="btn sm" data-act="leaders">Leaders</button><button class="btn sm" data-act="testDay">Testing day</button><button class="btn sm" data-act="attend">Attendance</button></div>`+
+    r.innerHTML=backupBanner()+`<div class="bar"><h2>${esc(t.name)}</h2><div style="display:flex;gap:8px"><button class="btn sm g" data-act="editTeam">Edit team</button><button class="btn sm p" data-act="newPlayer">+ Player</button></div></div><div class="teamtools"><button class="btn sm" data-act="leaders">Leaders</button><button class="btn sm" data-act="testDay">Testing day</button><button class="btn sm" data-act="attend">Attendance</button></div>`+
     (ps.length?`<div class="plist">${ps.map(p=>`<button class="pl" data-player="${esc(p.id)}"><span class="num">${esc(p.number||'–')}</span><span><b>${esc(p.name)}</b><span class="mini">${activeOf(p).filter(m=>stat(p,m).last).slice(0,3).map(m=>{const st=stat(p,m);return`<span>${esc(m.s||m.name)} <i>${fx(m,st.last?.v)}</i>${st.better!=null?` <span class="${st.better?'up':'dn'}">${st.better?'▲':'▼'}</span>`:''}</span>`}).join('')}</span></span><span class="muted" aria-hidden="true">›</span></button>`).join('')}</div>`
     :`<div class="empty"><h3>No players yet</h3><p class="muted">Add players to ${esc(t.name)} to log tests and set goals.</p><button class="btn p" data-act="newPlayer">Add a player</button></div>`);
   }
@@ -1106,6 +1129,17 @@ function blastHtml(p){
   <div style="overflow-x:auto;margin-top:12px"><table class="btab"><thead><tr><th>Session</th><th>Swings</th><th>Avg bat</th><th>Top bat</th><th>Hand</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 
+/* ---------- backup reminder (data lives only on this phone) ---------- */
+function backupDue(){
+  if(!Object.keys(S.players||{}).length)return false;
+  let last='',snooze=0;try{last=localStorage.getItem('esbt-lastbackup')||'';snooze=+(localStorage.getItem('esbt-backup-snooze')||0)}catch(e){}
+  if(Date.now()<snooze)return false;
+  if(!last)return true;
+  const [y,m,d]=last.split('-').map(Number);return (Date.now()-new Date(y,m-1,d).getTime())/864e5>=14;
+}
+function backupBanner(){return backupDue()?`<div class="bkup" role="status"><div><b>Back up your players</b><div class="small">${lastBackup()?'Last backup '+esc(fmtShort(lastBackup()))+'. ':''}Player data is saved only on this phone. A backup file keeps it safe if the phone is lost or replaced.</div></div><div class="bkbtns"><button class="btn sm p" data-act="backupNow">Back up now</button><button class="btn sm g" data-act="backupLater">Later</button></div></div>`:''}
+function backupNudge(force){if(force||backupDue())sheet(`<h2>Back up your players</h2><p style="margin:0">Player data is saved only on this phone, never on a server. Save a backup file to email, Google Drive or iCloud so you can restore it on a new phone.</p>${foot('Back up now')}`,()=>{backupNow()})}
+
 /* ---------- share ---------- */
 function message(p){
   const t=S.teams[p.teamId];
@@ -1192,7 +1226,7 @@ function shareSheet(p){
 }
 function settingsSheet(){
   sheet(`<h2>Settings</h2>
-  ${mode==='cloud'?`<p class="muted small" style="margin:0">Signed in as ${esc(me?.email||'')}. Team data is shared with every coach on the list.</p>`:`<p class="muted small" style="margin:0">${cloudReady?'Not signed in.':'Data is saved on this phone only. To share data between coaches, set up the Firebase cloud (see the setup guide).'}</p>`}
+  <p class="muted small" style="margin:0">Player data is saved on this phone only and is never sent to a server. Back up regularly so you can restore it on a new phone.</p>
   <div style="display:grid;gap:8px;margin-top:14px">
     <button class="btn" type="button" id="stName">Coach name: ${esc(coachName||'not set')}</button>
     <button class="btn" type="button" id="stColors">Colors</button>
@@ -1200,7 +1234,6 @@ function settingsSheet(){
     <button class="btn" type="button" id="stBackup">Back up all data${lastBackup()?` · last ${esc(fmtShort(lastBackup()))}`:''}</button>
     <button class="btn" type="button" id="stImport">Import a file (players or backup)</button>
     <button class="btn" type="button" id="stSample">Add sample player (Nick Diaz)</button>
-    ${mode==='cloud'?`<button class="btn" type="button" id="stOut">Sign out</button>`:''}
   </div>
   <div class="foot"><button class="btn g" data-close type="button">Done</button></div>`,()=>{});
   $('#stName').onclick=()=>{dlg.close();setTimeout(coachSheet,50)};
@@ -1234,7 +1267,7 @@ document.addEventListener('click',e=>{
   const p=S.players[S.pid];
   ({newTeam:()=>teamSheet(),editTeam:()=>teamSheet(S.teams[S.team]),newPlayer:()=>playerSheet(),
     home:()=>{S.view='home';render()},editPlayer:()=>playerSheet(p),logTest:()=>testSheet(p),
-    editTest:()=>testSheet(p,(p.tests||[]).find(t=>t.id===b.dataset.t)),goals:()=>goalSheet(p),addNote:()=>noteSheet(p),editNote:()=>noteSheet(p,(p.notes||[]).find(n=>n.id===b.dataset.n)),addStat:()=>statSheet(p),share:()=>shareSheet(p),blastImport:()=>blastPick(p),blastDel:()=>{if(b.dataset.armed){const cur=S.players[p.id];put('players',{...cur,blast:(cur.blast||[]).filter(s=>s.date!==b.dataset.d)});toast('Session removed')}else{b.dataset.armed=1;b.textContent='Tap to confirm';b.style.color='var(--bad)'}},sendCoach:()=>sendPlayerSheet(p),leaders:()=>leaderSheet(S.team),testDay:()=>testDaySheet(S.team),attend:()=>attendanceSheet(S.team),compare:()=>compareSheet(p),report:()=>reportCard(p),recap:()=>recapVideo(p).catch(()=>toast('Couldn’t record the recap here')),viewLink:()=>viewLinkSheet(p),addDrill:()=>drillSheet(p),editDrill:()=>drillSheet(p,(p.drills||[]).find(d=>d.id===b.dataset.d)),toggleDrill:()=>{const cur=S.players[p.id];put('players',{...cur,drills:(cur.drills||[]).map(d=>d.id===b.dataset.d?{...d,done:!d.done}:d)})},appLogo:()=>appLogoSheet(),camera:()=>camSheet(p),
+    editTest:()=>testSheet(p,(p.tests||[]).find(t=>t.id===b.dataset.t)),goals:()=>goalSheet(p),addNote:()=>noteSheet(p),editNote:()=>noteSheet(p,(p.notes||[]).find(n=>n.id===b.dataset.n)),addStat:()=>statSheet(p),share:()=>shareSheet(p),backupNow:()=>backupNow(),backupLater:()=>{try{localStorage.setItem('esbt-backup-snooze',String(Date.now()+3*864e5))}catch(e){}render()},blastImport:()=>blastPick(p),blastDel:()=>{if(b.dataset.armed){const cur=S.players[p.id];put('players',{...cur,blast:(cur.blast||[]).filter(s=>s.date!==b.dataset.d)});toast('Session removed')}else{b.dataset.armed=1;b.textContent='Tap to confirm';b.style.color='var(--bad)'}},sendCoach:()=>sendPlayerSheet(p),leaders:()=>leaderSheet(S.team),testDay:()=>testDaySheet(S.team),attend:()=>attendanceSheet(S.team),compare:()=>compareSheet(p),report:()=>reportCard(p),recap:()=>recapVideo(p).catch(()=>toast('Couldn’t record the recap here')),viewLink:()=>viewLinkSheet(p),addDrill:()=>drillSheet(p),editDrill:()=>drillSheet(p,(p.drills||[]).find(d=>d.id===b.dataset.d)),toggleDrill:()=>{const cur=S.players[p.id];put('players',{...cur,drills:(cur.drills||[]).map(d=>d.id===b.dataset.d?{...d,done:!d.done}:d)})},appLogo:()=>appLogoSheet(),camera:()=>camSheet(p),
     colors:()=>colorSheet(),settings:()=>settingsSheet(),coachName:()=>coachSheet(),sample:()=>addSample(),signin:()=>signInSheet(),rmStat:()=>{if(b.dataset.armed){const id=b.dataset.m;const goals={...(p.goals||{})};delete goals[id];put('players',{...p,custom:(p.custom||[]).filter(m=>m.id!==id),goals});toast('Stat removed')}else{b.dataset.armed=1;b.textContent='Tap to confirm';b.style.color='var(--bad)'}}
   })[b.dataset.act]?.();
 });
