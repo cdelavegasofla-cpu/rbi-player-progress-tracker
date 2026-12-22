@@ -866,7 +866,7 @@ async function recapVideo(p){
 
 /* ---------- player view link (cloud only) ---------- */
 function shareDoc(p){const t=S.teams[p.teamId]||{};const {phone,...rest}=p;return{player:JSON.parse(JSON.stringify(rest)),team:{name:t.name||'',logo:t.logo||appLogo||''},coach:coachName||'',at:Date.now()}}
-const WEB_URL='https://cdelavegasofla-cpu.github.io/rbi-player-progress-tracker/';
+const WEB_URL='https://app.rbiprogress.com/';
 function viewUrl(p){return WEB_URL+'?view='+p.shareId}
 function syncShare(p){if(mode==='cloud'&&p.shareId)db.collection('shares').doc(p.shareId).set(shareDoc(p)).catch(()=>{})}
 function viewLinkSheet(p){
