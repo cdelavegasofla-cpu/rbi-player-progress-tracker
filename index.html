@@ -1165,7 +1165,7 @@ function welcomeSheet(){
   ${homeScreenHtml()}
   <h3 class="grp">Start in a minute</h3>
   <ol class="steps"><li>Tap <b>+ Team</b> and name your team.</li><li>Tap <b>+ Player</b> for each player.</li><li>Open a player and tap <b>+ Log test</b>, or use <b>Testing day</b> for the whole roster.</li></ol>
-  <p class="muted small" style="margin:0">Want to look around first? <b>Settings › Add sample player</b> adds Nick Diaz with a full season of tests.</p>
+  <p class="muted small" style="margin:0">Want to look around first? <b>Settings › Add sample player</b> adds Jaxson Vega with a full season of tests.</p>
   <h3 class="grp">Tell us what breaks</h3>
   <p class="muted small" style="margin:0">Anything confusing or broken? <b>Settings › Send feedback</b>. Every note helps.</p>
   ${foot("Let's go")}`,()=>{try{localStorage.setItem('esbt-welcomed',APP_VERSION)}catch(e){}});
@@ -1282,7 +1282,7 @@ function settingsSheet(){
     <button class="btn" type="button" id="stImport">Import a file (players or backup)</button>
     <button class="btn" type="button" id="stFeedback">Send feedback</button>
     <button class="btn" type="button" id="stWelcome">Getting started tips</button>
-    <button class="btn" type="button" id="stSample">Add sample player (Nick Diaz)</button>
+    <button class="btn" type="button" id="stSample">Add sample player (Jaxson Vega)</button>
   </div>
   <p class="muted small" style="text-align:center;margin:12px 0 0">RBI Player Progress Tracker · ${esc(APP_VERSION)}</p>
   <div class="foot"><button class="btn g" data-close type="button">Done</button></div>`,()=>{});
@@ -1303,7 +1303,7 @@ function addSample(){
   const D=["2026-03-07", "2026-04-04", "2026-05-02", "2026-05-30", "2026-06-27", "2026-07-25", "2026-08-22", "2026-09-19", "2026-10-17", "2026-11-14"];
   const V={"dash60": [8.45, 8.38, 8.31, 8.33, 8.22, 8.15, 8.1, 8.02, 7.96, 7.88], "dash30": [4.62, 4.58, 4.55, 4.56, 4.49, 4.45, 4.41, 4.37, 4.33, 4.28], "split10": [1.92, 1.9, 1.89, 1.89, 1.86, 1.85, 1.83, 1.81, 1.8, 1.78], "exit": [56.5, 57.8, 59.0, 58.4, 60.6, 61.9, 63.0, 64.2, 65.5, 67.0], "hand": [15.2, 15.6, 16.1, 16.0, 16.8, 17.3, 17.6, 18.2, 18.7, 19.4], "ifarm": [50.5, 51.4, 52.0, 53.2, 52.8, 54.1, 55.0, 55.9, 57.0, 58.2], "ofarm": [52.0, 53.1, 54.0, 54.6, 55.2, 56.4, 57.1, 58.3, 59.4, 60.5], "pitch": [48.0, 48.9, 49.6, 50.8, 50.3, 51.9, 52.8, 54.0, 55.1, 56.5], "pop": [2.62, 2.6, 2.57, 2.58, 2.53, 2.5, 2.47, 2.44, 2.41, 2.38], "lgrip": [48, 49.5, 51, 50.5, 53, 54.5, 56, 58, 60, 62], "rgrip": [52, 53.5, 55, 55.5, 57.5, 59, 60.5, 62.5, 64.5, 67]};
   const base=Date.now();
-  const p={id:'p'+uid(),teamId:t.id,name:'Nick Diaz',number:'12',position:'SS / P / C (sample player)',grad:'2033',phone:'',htFt:'4',htIn:'11',wt:'88',bats:'S',throws:'R',dob:'2015-09-10',at:base,
+  const p={id:'p'+uid(),teamId:t.id,name:'Jaxson Vega',number:'12',position:'SS / P / C (sample player)',grad:'2033',phone:'',htFt:'4',htIn:'11',wt:'88',bats:'S',throws:'R',dob:'2015-09-10',at:base,
     tests:D.map((d,i)=>({id:'x'+uid()+i,date:d,values:Object.fromEntries(Object.entries(V).map(([k,a])=>[k,a[i]])),note:i===4?'Tested after a long tournament weekend':'',at:base+i})),
     goals:{"dash60": 7.75, "dash30": 4.2, "split10": 1.75, "exit": 70, "hand": 20, "ifarm": 60, "ofarm": 62, "pitch": 58, "pop": 2.3, "lgrip": 65, "rgrip": 70},custom:[],
     notes:[["2026-12-17", "Sample player added to show 10 tests of progress in every stat. Delete him from Edit player when you're done."], ["2026-11-14", "Best day yet. Infield arm up almost 8 mph and pitching velo up 8 since March. Keep up the long toss program."], ["2026-09-19", "Pop time down to 2.44. Footwork behind the plate is much quicker. Grip strength climbing too."], ["2026-07-25", "Hand speed jumping on the Blast. Exit velo following. First step in the 10 and 30 is quicker too."]].map((n,i)=>({id:'n'+uid()+i,date:i===0?today():n[0],text:n[1],by:coachName||'',at:base+30-i}))};
