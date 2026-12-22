@@ -1273,7 +1273,7 @@ function shareSheet(p){
 }
 function settingsSheet(){
   sheet(`<h2>Settings</h2>
-  <p class="muted small" style="margin:0">Player data is saved on this phone only and is never sent to a server. Back up regularly so you can restore it on a new phone.</p>
+  <p class="muted small" style="margin:0">Player data is saved on this phone only and is never sent to a server. Back up regularly so you can restore it on a new phone. The web version counts anonymous visits (no cookies, no player data) so we know how many coaches use it.</p>
   <div style="display:grid;gap:8px;margin-top:14px">
     <button class="btn" type="button" id="stName">Coach name: ${esc(coachName||'not set')}</button>
     <button class="btn" type="button" id="stColors">Colors</button>
@@ -1326,6 +1326,9 @@ document.addEventListener('click',e=>{
 showCoach();boot();
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!isNative()){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
+</script>
+<script>
+if(location.hostname==='app.rbiprogress.com'){var cf=document.createElement('script');cf.defer=true;cf.src='https://static.cloudflareinsights.com/beacon.min.js';cf.setAttribute('data-cf-beacon','{"token": "574e1a0b8bdc48b7a3676397cb7b5cfa"}');document.body.appendChild(cf);}
 </script>
 </body>
 </html>
