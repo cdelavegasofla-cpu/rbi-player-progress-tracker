@@ -1,6 +1,6 @@
 // Keeps the app's own files on the phone so it opens with no signal.
 // Team data is synced separately by Firebase.
-const CACHE = 'esbt-v22';
+const CACHE = 'esbt-v23';
 const FILES = ['./', 'index.html', 'firebase-config.js', 'manifest.webmanifest',
   'lib/firebase-app-compat.js', 'lib/firebase-auth-compat.js', 'lib/firebase-firestore-compat.js',
   'fonts/oswald-latin-500-normal.woff2', 'fonts/oswald-latin-700-normal.woff2',
