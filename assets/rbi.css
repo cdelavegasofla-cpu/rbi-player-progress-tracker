@@ -260,3 +260,15 @@ a.tip-card:hover{border-color:var(--line2);transform:translateY(-4px);color:var(
 .tbl-wrap{overflow-x:auto;border-radius:16px;background:var(--panel);border:1px solid var(--line);padding:4px 10px}
 .src{font-size:13px;color:var(--dim);margin:6px 0 0}.src a{color:var(--soft)}
 .bench-toc{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 0}.bench-toc a{padding:8px 14px;border-radius:999px;border:1px solid var(--line);color:var(--soft);text-decoration:none;font-size:14px}.bench-toc a:hover{color:#fff;border-color:#fff3}
+.signup{border-top:1px solid var(--line);padding:56px 0}
+.signup-in{display:grid;grid-template-columns:1.1fr 1fr;gap:32px;align-items:center}
+.signup .lead{color:var(--soft);margin:8px 0 0}
+.signup-form{display:flex;flex-wrap:wrap;gap:12px}
+.signup-form input{flex:1 1 220px;min-width:0;padding:15px 18px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;font-size:16px}
+.signup-form input:focus{outline:2px solid #E8334A;outline-offset:2px}
+.signup-form .fine{flex-basis:100%;margin:2px 0 0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:760px){.signup-in{grid-template-columns:1fr}.signup-form .btn{width:100%;justify-content:center}}
+.about-card{margin-top:34px;padding:26px 28px;border-radius:20px;background:var(--panel);border:1px solid var(--line)}
+.contact-list{list-style:none;padding:0;margin:24px 0}.contact-list li{padding:16px 0;border-bottom:1px solid var(--line)}
+.contact-list b{display:block;color:var(--text);margin-bottom:4px}.contact-list a{color:var(--soft)}

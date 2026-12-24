@@ -1,0 +1,33 @@
+<section class="signup" id="updates" aria-labelledby="signup-h">
+  <div class="wrap signup-in">
+    <div>
+      <p class="eyebrow">Stay in the loop</p>
+      <h2 class="h2 sm" id="signup-h">Get testing tips and app updates.</h2>
+      <p class="lead">New guides, benchmarks and features, about twice a month. No spam, unsubscribe anytime.</p>
+    </div>
+    <form class="signup-form" novalidate>
+      <label class="sr" for="signup-email">Email address</label>
+      <input id="signup-email" type="email" name="email" placeholder="you@email.com" autocomplete="email" required>
+      <button class="btn btn-red" type="submit">Sign up</button>
+      <p class="fine signup-msg" role="status" aria-live="polite">By signing up you agree to get emails from RBI. See our <a href="#privacy-policy">privacy policy</a>.</p>
+    </form>
+  </div>
+</section>
+<script>
+(function(){
+  var f=document.querySelector('.signup-form'); if(!f) return;
+  var msg=f.querySelector('.signup-msg'), btn=f.querySelector('button');
+  f.addEventListener('submit',function(e){
+    e.preventDefault();
+    var em=f.email.value.trim();
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){msg.textContent='Please enter a valid email address.';return;}
+    btn.disabled=true; btn.textContent='Signing up...';
+    fetch('https://a.klaviyo.com/client/subscriptions/?company_id=Wg5zvY',{method:'POST',headers:{'Content-Type':'application/vnd.api+json','revision':'2024-10-15'},
+      body:JSON.stringify({data:{type:'subscription',attributes:{custom_source:'RBI website',profile:{data:{type:'profile',attributes:{email:em,subscriptions:{email:{marketing:{consent:'SUBSCRIBED'}}}}}}},relationships:{list:{data:{type:'list',id:'RdZiar'}}}}})
+    }).then(function(r){
+      if(r.status===202||r.ok){f.email.value='';msg.textContent="You're in. Check your inbox if we ask you to confirm.";btn.textContent='Signed up';if(window.gtag)gtag('event','sign_up',{method:'email'});}
+      else{throw 0;}
+    }).catch(function(){btn.disabled=false;btn.textContent='Sign up';msg.innerHTML='Something went wrong. Please try again, or email <a href="mailto:support@rbiprogress.com">support@rbiprogress.com</a>.';});
+  });
+})();
+</script>
