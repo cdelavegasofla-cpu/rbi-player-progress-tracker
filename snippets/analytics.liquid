@@ -1,0 +1,20 @@
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-WTTDQ90C6C"></script>
+<script>
+window.dataLayer=window.dataLayer||[];
+function gtag(){dataLayer.push(arguments);}
+gtag('js',new Date());
+gtag('config','G-WTTDQ90C6C');
+document.addEventListener('click',function(e){
+  var a=e.target.closest&&e.target.closest('a');if(!a)return;
+  var h=a.getAttribute('href')||'';
+  var sec=(a.closest('section,header,footer')||{}).id||(a.closest('header')?'header':a.closest('footer')?'footer':'page');
+  var label=(a.textContent||'').trim().slice(0,60);
+  if(h.indexOf('app.rbiprogress.com')>-1){gtag('event','open_app',{link_location:sec,link_text:label});}
+  else if(/instagram|tiktok|youtube|facebook/.test(h)){gtag('event','social_click',{network:(h.match(/instagram|tiktok|youtube|facebook/)||[''])[0],link_location:sec});}
+  else if(h.indexOf('mailto:')===0){gtag('event','email_click',{link_location:sec});}
+  else if(h.charAt(0)==='#'||h.indexOf('/#')===0){gtag('event','nav_click',{target:h,link_location:sec});}
+},true);
+document.addEventListener('toggle',function(e){
+  var d=e.target;if(d.tagName==='DETAILS'&&d.open&&d.closest('.faq')){var s=d.querySelector('summary');gtag('event','faq_open',{question:s?s.textContent.trim():''});}
+},true);
+</script>
