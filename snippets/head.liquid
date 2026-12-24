@@ -2,6 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RBI Player Progress Tracker | Free player tracker for baseball coaches</title>
 <meta name="description" content="Free app for baseball coaches. Track 60 times, exit velo, arm velo, pop times and Blast swings, run testing days, see leaderboards and send report cards. Works on any phone.">
+{% unless template.name == 'index' or template.name == 'password' %}<meta name="robots" content="noindex, follow">{% endunless %}
 <meta name="theme-color" content="#050B17">
 <link rel="icon" type="image/png" href="{{ 'favicon.png' | asset_url }}">
 <link rel="apple-touch-icon" href="{{ 'rbi-icon.png' | asset_url }}">
